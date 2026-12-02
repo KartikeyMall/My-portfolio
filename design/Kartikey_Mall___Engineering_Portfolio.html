@@ -1,0 +1,629 @@
+<!DOCTYPE html><html lang="en" class="dark scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kartikey Mall — Engineering Portfolio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="28a08e725165dc93===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#0F1115',
+        'on-surface': '#EDEFF2',
+        'surface-container': '#1F2430',
+        'on-surface-container': '#EDEFF2',
+        'surface-container-high': '#272D3B',
+        'on-surface-variant': '#8B929B',
+        'primary': '#5B8CFF',
+        'on-primary': '#0F1115',
+        'primary-hover': '#88A9FF',
+        'primary-muted': '#1E2F58',
+        'on-primary-muted': '#DAE2FF',
+        'outline': '#2C3240',
+        'outline-subtle': '#232834',
+        'success': '#34D399',
+        'on-success': '#0F1115',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['52px', { lineHeight: '60px', letterSpacing: '-0.75px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '400' }],
+        'headline-sm': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['17px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .cobalt-glow {
+      transition: transform 150ms ease-out, box-shadow 150ms ease-out, border-color 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out;
+    }
+    .cobalt-glow:hover {
+      box-shadow: 0 0 18px rgba(91, 140, 255, 0.32);
+    }
+    .card-surface {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .card-surface:hover {
+      border-color: rgba(91, 140, 255, 0.55);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .cobalt-glow { transition: none; }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Fixed Top Navigation -->
+    <header class="fixed top-0 inset-x-0 z-50 bg-surface border-b border-outline">
+      <nav aria-label="Primary Navigation" class="max-w-6xl mx-auto px-4 md:px-page-margin h-16 flex items-center justify-between gap-2">
+        <a href="#about" class="flex items-center gap-2.5 text-on-surface hover:text-primary transition-colors duration-state-change ease-state-change">
+          <span class="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded bg-surface-container border border-outline font-label text-label-sm text-primary" data-design-text-token="label-sm">KM</span>
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Kartikey Mall</span>
+        </a>
+
+        <div class="hidden md:flex items-center gap-8">
+          <a href="#about" class="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">About</a>
+          <a href="#projects" class="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Projects</a>
+          <a href="#skills" class="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Skills</a>
+          <a href="#experience" class="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Experience</a>
+          <a href="#contact" class="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change" data-design-text-token="label-lg">Contact</a>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="cv-trigger" type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="cobalt-glow inline-flex items-center gap-1.5 px-3 py-2 md:px-4 rounded border border-primary text-primary bg-transparent font-label text-label-lg hover:bg-primary-muted hover:text-on-primary-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">description</span>
+            <span data-design-text-token="label-lg">Download CV</span>
+          </button>
+
+          <button id="mobile-menu-btn" type="button" aria-label="Toggle navigation menu" aria-expanded="false" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded bg-surface-container border border-outline text-on-surface hover:border-primary hover:text-primary">
+            <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- Mobile Dropdown Menu -->
+      <div id="mobile-menu" class="hidden md:hidden bg-surface-container border-t border-outline px-page-margin py-4">
+        <div class="flex flex-col gap-3">
+          <a href="#about" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-1" data-design-text-token="label-lg">About</a>
+          <a href="#projects" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-1" data-design-text-token="label-lg">Projects</a>
+          <a href="#skills" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-1" data-design-text-token="label-lg">Skills</a>
+          <a href="#experience" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-1" data-design-text-token="label-lg">Experience</a>
+          <a href="#contact" class="mobile-nav-link font-label text-label-lg text-on-surface hover:text-primary py-1" data-design-text-token="label-lg">Contact</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 pt-16">
+
+      <!-- Hero Section -->
+      <section id="about" class="max-w-6xl mx-auto px-page-margin py-section md:py-24">
+        <div class="max-w-3xl flex flex-col gap-6">
+          <div class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-surface-container border border-outline">
+            <span class="w-2 h-2 rounded-full bg-primary" aria-hidden="true"></span>
+            <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">B.Tech. Chemical Engineering • IIPE Visakhapatnam</span>
+          </div>
+
+          <h1 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface text-balance" data-design-text-token="display-lg">
+            Kartikey Mall — Chemical &amp; Computational Systems Engineer
+          </h1>
+
+          <p class="font-body text-body-lg text-on-surface-variant max-w-prose text-pretty" data-design-text-token="body-lg">
+            Undergraduate engineer at the Indian Institute of Petroleum &amp; Energy (9.04 CGPA) building physics-informed digital twins, applied AI platforms, and responsive web interfaces. I combine process engineering rigor with modern software development to ship measurable, real-world tools.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-4 pt-2">
+            <a href="#projects" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="cobalt-glow inline-flex items-center gap-2 px-6 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <span data-design-text-token="label-lg">View Projects</span>
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">arrow_downward</span>
+            </a>
+
+            <a href="#contact" data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" class="cobalt-glow inline-flex items-center gap-2 px-6 py-2.5 rounded border border-outline bg-surface-container text-on-surface font-label text-label-lg hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <span data-design-text-token="label-lg">Contact Me</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Featured Projects Section -->
+      <section id="projects" class="max-w-6xl mx-auto px-page-margin py-section border-t border-outline-subtle">
+        <div class="flex flex-col gap-2 mb-10">
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface" data-design-text-token="headline-lg">Featured Projects</h2>
+          <p class="font-body text-body-md text-on-surface-variant max-w-prose" data-design-text-token="body-md">
+            Selected engineering builds spanning applied AI platforms, web interface architecture, and industrial digital twins.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+
+          <!-- Project 1: Twacha - SkinSense AI -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="card-surface bg-surface-container rounded-md p-6 flex flex-col justify-between gap-6 transition-colors duration-state-change ease-state-change">
+            <div class="flex flex-col gap-4">
+              <header class="flex flex-col gap-1.5">
+                <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Twacha — SkinSense AI</h3>
+                <p class="font-body text-body-md text-primary" data-design-text-token="body-md">Environment-Responsive Skincare &amp; Shade Analysis Platform</p>
+              </header>
+
+              <div class="flex flex-wrap gap-2">
+                <span class="px-2.5 py-1 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Python</span>
+                <span class="px-2.5 py-1 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">TypeScript</span>
+                <span class="px-2.5 py-1 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">JavaScript APIs</span>
+              </div>
+
+              <ul class="flex flex-col gap-2.5 font-body text-body-md text-on-surface-variant">
+                <li class="flex items-start gap-2">
+                  <span class="text-primary font-label text-label-lg" aria-hidden="true">•</span>
+                  <span><strong class="text-on-surface">Problem:</strong> Generic skincare tools ignore regional UV, AQI, humidity shifts, and diverse Indian skin tones.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-primary font-label text-label-lg" aria-hidden="true">•</span>
+                  <span><strong class="text-on-surface">Contribution:</strong> Engineered an adaptive routine engine, skin profiling flow, and browser-based cosmetic shade analysis prototype.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-primary font-label text-label-lg" aria-hidden="true">•</span>
+                  <span><strong class="text-on-surface">Result:</strong> Shipped a live interactive MVP delivering climate-aware preventive guidance and product discovery.</span>
+                </li>
+              </ul>
+            </div>
+
+            <footer class="flex flex-wrap items-center gap-3 pt-4 border-t border-outline-subtle">
+              <a href="https://kartikeymall-fantastic-train.vercel.app/" target="_blank" rel="noopener noreferrer" class="cobalt-glow inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">open_in_new</span>
+                <span data-design-text-token="label-lg">Live Demo</span>
+              </a>
+              <a href="https://github.com/KartikeyMall/Twacha-Skinsense-AI" target="_blank" rel="noopener noreferrer" class="cobalt-glow inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-outline text-on-surface font-label text-label-lg hover:border-primary hover:text-primary">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">code</span>
+                <span data-design-text-token="label-lg">GitHub Repo</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Project 2: InteractUp Redesign -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="card-surface bg-surface-container rounded-md p-6 flex flex-col justify-between gap-6 transition-colors duration-state-change ease-state-change">
+            <div class="flex flex-col gap-4">
+              <header class="flex flex-col gap-1.5">
+                <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">InteractUp — Platform Redesign</h3>
+                <p class="font-body text-body-md text-primary" data-design-text-token="body-md">Responsive UI/UX Overhaul &amp; Frontend Architecture</p>
+              </header>
+
+              <div class="flex flex-wrap gap-2">
+                <span class="px-2.5 py-1 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">React</span>
+                <span class="px-2.5 py-1 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">TypeScript</span>
+                <span class="px-2.5 py-1 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Tailwind CSS</span>
+              </div>
+
+              <ul class="flex flex-col gap-2.5 font-body text-body-md text-on-surface-variant">
+                <li class="flex items-start gap-2">
+                  <span class="text-primary font-label text-label-lg" aria-hidden="true">•</span>
+                  <span><strong class="text-on-surface">Problem:</strong> Legacy interface suffered from cluttered information hierarchy and high-friction mobile navigation.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-primary font-label text-label-lg" aria-hidden="true">•</span>
+                  <span><strong class="text-on-surface">Contribution:</strong> Redesigned the component layout, responsive CSS Grid structure, and interactive state feedback across viewports.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-primary font-label text-label-lg" aria-hidden="true">•</span>
+                  <span><strong class="text-on-surface">Result:</strong> Deployed a fast, mobile-first web experience on Vercel with streamlined user flows and clean visual contrast.</span>
+                </li>
+              </ul>
+            </div>
+
+            <footer class="flex flex-wrap items-center gap-3 pt-4 border-t border-outline-subtle">
+              <a href="https://interactup-blush.vercel.app" target="_blank" rel="noopener noreferrer" class="cobalt-glow inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">open_in_new</span>
+                <span data-design-text-token="label-lg">Live Demo</span>
+              </a>
+              <a href="https://github.com/KartikeyMall" target="_blank" rel="noopener noreferrer" class="cobalt-glow inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-outline text-on-surface font-label text-label-lg hover:border-primary hover:text-primary">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">code</span>
+                <span data-design-text-token="label-lg">GitHub Repo</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Project 3: Crude-Oil Pipeline Digital Twin -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="card-surface bg-surface-container rounded-md p-6 flex flex-col justify-between gap-6 transition-colors duration-state-change ease-state-change">
+            <div class="flex flex-col gap-4">
+              <header class="flex flex-col gap-1.5">
+                <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Pipeline Leak Digital Twin</h3>
+                <p class="font-body text-body-md text-primary" data-design-text-token="body-md">Physics-Informed ML Telemetry &amp; Localization Prototype</p>
+              </header>
+
+              <div class="flex flex-wrap gap-2">
+                <span class="px-2.5 py-1 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Python</span>
+                <span class="px-2.5 py-1 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Streamlit</span>
+                <span class="px-2.5 py-1 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Scikit-learn</span>
+              </div>
+
+              <ul class="flex flex-col gap-2.5 font-body text-body-md text-on-surface-variant">
+                <li class="flex items-start gap-2">
+                  <span class="text-primary font-label text-label-lg" aria-hidden="true">•</span>
+                  <span><strong class="text-on-surface">Problem:</strong> Crude-oil pipelines require rapid leak detection, severity grading, and spatial localization from sensor telemetry.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-primary font-label text-label-lg" aria-hidden="true">•</span>
+                  <span><strong class="text-on-surface">Contribution:</strong> Paired Random Forest classifiers and Extra Trees regression with mass-balance and pressure-drop residual analysis.</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-primary font-label text-label-lg" aria-hidden="true">•</span>
+                  <span><strong class="text-on-surface">Result:</strong> Built a Streamlit diagnostic dashboard displaying live pressure/flow profiles and comparative model validation metrics.</span>
+                </li>
+              </ul>
+            </div>
+
+            <footer class="flex flex-wrap items-center gap-3 pt-4 border-t border-outline-subtle">
+              <a href="https://github.com/KartikeyMall/crude-oil-pipeline-digital-twin" target="_blank" rel="noopener noreferrer" class="cobalt-glow inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">code</span>
+                <span data-design-text-token="label-lg">GitHub Repo</span>
+              </a>
+              <a href="#contact" class="cobalt-glow inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-outline text-on-surface font-label text-label-lg hover:border-primary hover:text-primary">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">analytics</span>
+                <span data-design-text-token="label-lg">Request Walkthrough</span>
+              </a>
+            </footer>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- Engineering Skills & Tools Section -->
+      <section id="skills" class="max-w-6xl mx-auto px-page-margin py-section border-t border-outline-subtle">
+        <div class="flex flex-col gap-2 mb-10">
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface" data-design-text-token="headline-lg">Engineering Skills &amp; Tools</h2>
+          <p class="font-body text-body-md text-on-surface-variant max-w-prose" data-design-text-token="body-md">
+            Technical stack organized by discipline—combining computational software, simulation tools, and core chemical engineering principles.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+          <div class="card-surface bg-surface-container rounded-md p-6 flex flex-col gap-4">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-primary" aria-hidden="true">terminal</span>
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Languages</h3>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Python</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">C</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">TypeScript</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">JavaScript</span>
+            </div>
+          </div>
+
+          <div class="card-surface bg-surface-container rounded-md p-6 flex flex-col gap-4">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-primary" aria-hidden="true">layers</span>
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Frameworks &amp; Libraries</h3>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Scikit-learn</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Streamlit</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">React</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Tailwind CSS</span>
+            </div>
+          </div>
+
+          <div class="card-surface bg-surface-container rounded-md p-6 flex flex-col gap-4">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-primary" aria-hidden="true">precision_manufacturing</span>
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Engineering Tools</h3>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">MATLAB</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">ANSYS (Basic)</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Power BI</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">MS-Excel</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Git &amp; Vercel</span>
+            </div>
+          </div>
+
+          <div class="card-surface bg-surface-container rounded-md p-6 flex flex-col gap-4">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-primary" aria-hidden="true">hub</span>
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Engineering Concepts</h3>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Process Optimization</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Digital Twins</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Mass &amp; Pressure-Drop Balance</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Applied AI / ML</span>
+              <span class="px-3 py-1.5 rounded-sm bg-surface-container-high border border-outline font-label text-label-sm text-on-surface" data-design-text-token="label-sm">Data Science</span>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Experience & Education Timeline -->
+      <section id="experience" class="max-w-6xl mx-auto px-page-margin py-section border-t border-outline-subtle">
+        <div class="flex flex-col gap-2 mb-10">
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface" data-design-text-token="headline-lg">Experience &amp; Education</h2>
+          <p class="font-body text-body-md text-on-surface-variant max-w-prose" data-design-text-token="body-md">
+            Academic foundation and technical leadership across student chapters and engineering initiatives.
+          </p>
+        </div>
+
+        <div class="relative flex flex-col gap-6 pl-6 border-l border-outline">
+
+          <!-- Education: IIPE -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="card-surface relative bg-surface-container rounded-md p-6 flex flex-col gap-2">
+            <span class="absolute -left-8 top-7 w-3 h-3 rounded-full bg-primary ring-4 ring-surface" aria-hidden="true"></span>
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">B.Tech. Chemical Engineering</h3>
+              <span class="font-label text-label-sm text-primary tabular-nums" data-design-text-token="label-sm">2024 – 2028</span>
+            </div>
+            <p class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Indian Institute of Petroleum &amp; Energy (IIPE), Visakhapatnam • CGPA: 9.04</p>
+            <p class="font-body text-body-md text-on-surface-variant pt-1" data-design-text-token="body-md">
+              Focused on process optimization, computational engineering, fluid mechanics, and sustainable energy technologies.
+            </p>
+          </article>
+
+          <!-- Leadership: Career Catalyst Club -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="card-surface relative bg-surface-container rounded-md p-6 flex flex-col gap-2">
+            <span class="absolute -left-8 top-7 w-3 h-3 rounded-full bg-surface-container-high border border-primary ring-4 ring-surface" aria-hidden="true"></span>
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Founder &amp; General Secretary — Career Catalyst Club</h3>
+              <span class="font-label text-label-sm text-on-surface-variant tabular-nums" data-design-text-token="label-sm">IIPE Visakhapatnam</span>
+            </div>
+            <p class="font-body text-body-md text-on-surface-variant pt-1" data-design-text-token="body-md">
+              Founded and lead student career-readiness programming, coordinating technical workshops, resume clinics, and peer mentorship cohorts.
+            </p>
+          </article>
+
+          <!-- Leadership: AIChE & AAPG -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="card-surface relative bg-surface-container rounded-md p-6 flex flex-col gap-2">
+            <span class="absolute -left-8 top-7 w-3 h-3 rounded-full bg-surface-container-high border border-outline ring-4 ring-surface" aria-hidden="true"></span>
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Sponsorship Officer (AIChE) &amp; Technical Volunteer (AAPG)</h3>
+              <span class="font-label text-label-sm text-on-surface-variant tabular-nums" data-design-text-token="label-sm">Student Chapters</span>
+            </div>
+            <p class="font-body text-body-md text-on-surface-variant pt-1" data-design-text-token="body-md">
+              Drive industry sponsorship outreach for the AIChE Chemical Engineering chapter and support technical seminars with the AAPG energy chapter.
+            </p>
+          </article>
+
+          <!-- Prior Academics -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="card-surface relative bg-surface-container rounded-md p-6 flex flex-col gap-2">
+            <span class="absolute -left-8 top-7 w-3 h-3 rounded-full bg-surface-container-high border border-outline ring-4 ring-surface" aria-hidden="true"></span>
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Jawahar Navodaya Vidyalaya, Mau (Class XII &amp; X)</h3>
+              <span class="font-label text-label-sm text-on-surface-variant tabular-nums" data-design-text-token="label-sm">2021 – 2023</span>
+            </div>
+            <p class="font-label text-label-sm text-on-surface-variant text-balance" data-design-text-token="label-sm">Class XII: 95.2% (2023) • Class X: 96.4% (2021) • Qualified JEE Mains &amp; JEE Advanced 2024</p>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- Contact Section -->
+      <section id="contact" class="max-w-6xl mx-auto px-page-margin py-section border-t border-outline-subtle">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+
+          <div class="lg:col-span-5 flex flex-col gap-6">
+            <div class="flex flex-col gap-2">
+              <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-on-surface" data-design-text-token="headline-lg">Get in Touch</h2>
+              <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                Open to engineering internships, research collaborations, and full-stack or computational modeling projects.
+              </p>
+            </div>
+
+            <div class="flex flex-col gap-3">
+              <a href="mailto:24ch10044@iipe.ac.in" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="card-surface bg-surface-container rounded-md p-4 flex items-center justify-between gap-3 hover:bg-surface-container-high transition-colors duration-state-change ease-state-change">
+                <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-primary" aria-hidden="true">mail</span>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Email</span>
+                    <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">24ch10044@iipe.ac.in</span>
+                  </div>
+                </div>
+                <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">arrow_outward</span>
+              </a>
+
+              <a href="https://github.com/KartikeyMall" target="_blank" rel="noopener noreferrer" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="card-surface bg-surface-container rounded-md p-4 flex items-center justify-between gap-3 hover:bg-surface-container-high transition-colors duration-state-change ease-state-change">
+                <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-primary" aria-hidden="true">code</span>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">GitHub</span>
+                    <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">github.com/KartikeyMall</span>
+                  </div>
+                </div>
+                <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">arrow_outward</span>
+              </a>
+
+              <a href="https://www.linkedin.com/in/kartikey-mall-b593a2322" target="_blank" rel="noopener noreferrer" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="card-surface bg-surface-container rounded-md p-4 flex items-center justify-between gap-3 hover:bg-surface-container-high transition-colors duration-state-change ease-state-change">
+                <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-primary" aria-hidden="true">work</span>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">LinkedIn</span>
+                    <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">kartikey-mall-b593a2322</span>
+                  </div>
+                </div>
+                <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">arrow_outward</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="lg:col-span-7">
+            <form id="contact-form" class="card-surface bg-surface-container rounded-md p-6 md:p-8 flex flex-col gap-5">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-1.5">
+                  <span class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Name</span>
+                  <input type="text" name="name" required placeholder="Your name" class="w-full rounded bg-surface border border-outline px-3.5 py-2.5 font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+                </label>
+
+                <label data-component-id="input-field-email" data-component-type="input-field" data-component-variant="email" class="flex flex-col gap-1.5">
+                  <span class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Email</span>
+                  <input type="email" name="email" inputmode="email" required placeholder="you@company.com" class="w-full rounded bg-surface border border-outline px-3.5 py-2.5 font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+                </label>
+              </div>
+
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Message</span>
+                <textarea name="message" rows="4" required placeholder="Share details about your team, internship role, or engineering project..." class="w-full rounded bg-surface border border-outline px-3.5 py-2.5 font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"></textarea>
+              </label>
+
+              <div class="flex flex-wrap items-center justify-between gap-4 pt-1">
+                <button type="submit" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="cobalt-glow inline-flex items-center gap-2 px-6 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">send</span>
+                  <span data-design-text-token="label-lg">Send Message</span>
+                </button>
+                <p id="form-status" class="hidden font-label text-label-sm text-success" role="status" data-design-text-token="label-sm">
+                  Message staged — reach out directly at 24ch10044@iipe.ac.in for fastest reply.
+                </p>
+              </div>
+            </form>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-outline-subtle py-8">
+      <div class="max-w-6xl mx-auto px-page-margin flex flex-wrap items-center justify-between gap-4">
+        <p class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">
+          Kartikey Mall • Chemical &amp; Computational Systems Engineering • Visakhapatnam, India
+        </p>
+        <div class="flex items-center gap-6">
+          <a href="https://github.com/KartikeyMall" target="_blank" rel="noopener noreferrer" class="font-label text-label-sm text-on-surface-variant hover:text-primary" data-design-text-token="label-sm">GitHub</a>
+          <a href="https://www.linkedin.com/in/kartikey-mall-b593a2322" target="_blank" rel="noopener noreferrer" class="font-label text-label-sm text-on-surface-variant hover:text-primary" data-design-text-token="label-sm">LinkedIn</a>
+          <a href="mailto:24ch10044@iipe.ac.in" class="font-label text-label-sm text-on-surface-variant hover:text-primary" data-design-text-token="label-sm">Email</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Inline Resume Quick-View Modal -->
+  <div id="cv-modal" class="hidden fixed inset-0 z-50 bg-surface/85 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="cv-modal-title">
+    <div class="card-surface bg-surface-container rounded-lg max-w-2xl w-full p-6 md:p-8 flex flex-col gap-5">
+      <div class="flex items-center justify-between gap-4 border-b border-outline pb-4">
+        <div>
+          <h3 id="cv-modal-title" class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Kartikey Mall — Curriculum Vitae</h3>
+          <p class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">B.Tech. Chemical Engineering • IIPE Visakhapatnam • 9.04 CGPA</p>
+        </div>
+        <button id="cv-close" type="button" aria-label="Close resume preview" class="inline-flex items-center justify-center w-9 h-9 rounded border border-outline text-on-surface-variant hover:border-primary hover:text-primary">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div class="flex flex-col gap-3 font-body text-body-md text-on-surface-variant">
+        <p><strong class="text-on-surface">Focus:</strong> Artificial Intelligence, Process Optimization, Computational Engineering, Sustainable Technologies.</p>
+        <p><strong class="text-on-surface">Core Projects:</strong> Twacha – SkinSense AI, InteractUp Platform Redesign, Crude-Oil Pipeline Leak Detection Digital Twin.</p>
+        <p><strong class="text-on-surface">Tools:</strong> Python, C, TypeScript, Scikit-learn, Streamlit, React, MATLAB, ANSYS, Power BI, MS-Excel.</p>
+        <p><strong class="text-on-surface">Leadership:</strong> Founder &amp; General Secretary (Career Catalyst Club), Sponsorship Officer (AIChE), Technical Volunteer (AAPG).</p>
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-outline-subtle">
+        <a href="mailto:24ch10044@iipe.ac.in?subject=Resume%20Request%20%E2%80%94%20Kartikey%20Mall" class="cobalt-glow inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-primary-hover">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">mail</span>
+          <span data-design-text-token="label-lg">Request PDF via Email</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var menuBtn = document.getElementById('mobile-menu-btn');
+      var mobileMenu = document.getElementById('mobile-menu');
+      if (menuBtn && mobileMenu) {
+        menuBtn.addEventListener('click', function () {
+          var isHidden = mobileMenu.classList.toggle('hidden');
+          menuBtn.setAttribute('aria-expanded', String(!isHidden));
+        });
+        var navLinks = document.querySelectorAll('.mobile-nav-link');
+        navLinks.forEach(function (link) {
+          link.addEventListener('click', function () {
+            mobileMenu.classList.add('hidden');
+            menuBtn.setAttribute('aria-expanded', 'false');
+          });
+        });
+      }
+
+      var cvTrigger = document.getElementById('cv-trigger');
+      var cvModal = document.getElementById('cv-modal');
+      var cvClose = document.getElementById('cv-close');
+      if (cvTrigger && cvModal && cvClose) {
+        cvTrigger.addEventListener('click', function () {
+          cvModal.classList.remove('hidden');
+        });
+        cvClose.addEventListener('click', function () {
+          cvModal.classList.add('hidden');
+        });
+        cvModal.addEventListener('click', function (e) {
+          if (e.target === cvModal) cvModal.classList.add('hidden');
+        });
+      }
+
+      var form = document.getElementById('contact-form');
+      var status = document.getElementById('form-status');
+      if (form && status) {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          status.classList.remove('hidden');
+          form.reset();
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>
