@@ -141,7 +141,7 @@ export const CELESTIAL_BODIES: CelestialBodyMeta[] = [
     shortLabel: 'Experience',
     title: 'Experience & Education',
     classification: 'Orbit 03 · Academic & Leadership',
-    subtitle: 'IIPE Visakhapatnam (9.04 CGPA) & Technical Chapters',
+    subtitle: 'IIPE Visakhapatnam (9.1 CGPA) & Technical Chapters',
     kind: 'experience',
     orbitRadius: 17.0,
     orbitSpeed: 0.1,
@@ -174,10 +174,10 @@ export const CELESTIAL_BODIES: CelestialBodyMeta[] = [
 export const HERO_DATA = {
   kicker: 'B.Tech. Chemical Engineering • IIPE Visakhapatnam',
   headline: 'Kartikey Mall — Chemical Engineering, Web Dev & AI/ML',
-  bio: 'Undergraduate engineer at the Indian Institute of Petroleum & Energy (9.04 CGPA) with strong interests in Chemical Engineering, Web Development, Artificial Intelligence, and Machine Learning. I combine process engineering rigor with modern full-stack development and applied ML to build physics-informed digital twins, intelligent platforms, and responsive web experiences.',
+  bio: 'Undergraduate engineer at the Indian Institute of Petroleum & Energy (9.1 CGPA) with strong interests in Chemical Engineering, Web Development, Artificial Intelligence, and Machine Learning. I combine process engineering rigor with modern full-stack development and applied ML to build physics-informed digital twins, intelligent platforms, and responsive web experiences.',
   highlights: [
     { label: 'Institution', value: 'IIPE Visakhapatnam' },
-    { label: 'Academic Standing', value: '9.04 CGPA (2024–2028)' },
+    { label: 'Academic Standing', value: '9.1 CGPA (2024–2028)' },
     { label: 'Interests', value: 'Web Dev · AI & ML · Computational Systems' },
   ],
 };
@@ -308,7 +308,7 @@ export const TIMELINE_ENTRIES: TimelineEntry[] = [
     title: 'B.Tech. Chemical Engineering',
     period: '2024 – 2028',
     periodPrimary: true,
-    subtitle: 'Indian Institute of Petroleum & Energy (IIPE), Visakhapatnam • CGPA: 9.04',
+    subtitle: 'Indian Institute of Petroleum & Energy (IIPE), Visakhapatnam • CGPA: 9.1',
     description:
       'Focused on process optimization, computational engineering, fluid mechanics, and sustainable energy technologies.',
   },
@@ -363,7 +363,7 @@ export const CONTACT_CHANNELS: ContactChannel[] = [
 
 export const CV_SUMMARY = {
   title: 'Kartikey Mall — Curriculum Vitae',
-  subtitle: 'B.Tech. Chemical Engineering • IIPE Visakhapatnam • 9.04 CGPA',
+  subtitle: 'B.Tech. Chemical Engineering • IIPE Visakhapatnam • 9.1 CGPA',
   email: '24ch10044@iipe.ac.in',
   sections: [
     {

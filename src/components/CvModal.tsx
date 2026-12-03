@@ -30,7 +30,7 @@ function downloadFormattedCv() {
 </head>
 <body>
   <h1>Kartikey Mall</h1>
-  <div class="sub">B.Tech. Chemical Engineering • IIPE Visakhapatnam (9.04 CGPA) • 24ch10044@iipe.ac.in</div>
+  <div class="sub">B.Tech. Chemical Engineering • IIPE Visakhapatnam (9.1 CGPA) • 24ch10044@iipe.ac.in</div>
   <p>${HERO_DATA.bio}</p>
   <h2>Education & Leadership</h2>
   <ul>

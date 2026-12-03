@@ -20,6 +20,10 @@ export interface CelestialRig {
   baseScale: number;
   currentScale: number;
   worldPos: THREE.Vector3;
+  recoilOffset: THREE.Vector3;
+  recoilVel: THREE.Vector3;
+  wobbleRot: THREE.Vector2;
+  wobbleVel: THREE.Vector2;
 }
 
 export interface SolarSystemBuild {
@@ -423,6 +427,10 @@ export function buildSolarSystem(
       baseScale: 1,
       currentScale: 1,
       worldPos: pivotGroup.position.clone(),
+      recoilOffset: new THREE.Vector3(),
+      recoilVel: new THREE.Vector3(),
+      wobbleRot: new THREE.Vector2(),
+      wobbleVel: new THREE.Vector2(),
     });
   }
 

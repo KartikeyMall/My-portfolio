@@ -8,7 +8,10 @@ import {
   type ProjectItem,
 } from '../data/portfolioData';
 import { buildSolarSystem } from '../three/celestialFactory';
-import { buildCosmicEffects } from '../three/cosmicEffects';
+import {
+  buildCosmicEffects,
+  type CelestialCollider,
+} from '../three/cosmicEffects';
 
 export interface HoverScreenInfo {
   id: CelestialId;
@@ -25,6 +28,8 @@ interface SolarSystemCanvasProps {
   resetSignal: number;
   onSelectBody: (id: CelestialId, projectId?: ProjectItem['id']) => void;
   onHoverChange: (info: HoverScreenInfo | null) => void;
+  onAsteroidCatch?: () => void;
+  onAsteroidImpact?: (id: CelestialId) => void;
 }
 
 const OVERVIEW_CAM_POS = new THREE.Vector3(0, 18.5, 35);
@@ -38,6 +43,11 @@ const _projVec = new THREE.Vector3();
 const _satWorldPos = new THREE.Vector3();
 const _eclipticPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const _eclipticHit = new THREE.Vector3();
+const _grabTargetPos = new THREE.Vector3();
+const _aimVec = new THREE.Vector3();
+const _toColVec = new THREE.Vector3();
+const _impactPoint = new THREE.Vector3();
+const _instVel = new THREE.Vector3();
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -62,6 +72,8 @@ export function SolarSystemCanvas({
   resetSignal,
   onSelectBody,
   onHoverChange,
+  onAsteroidCatch,
+  onAsteroidImpact,
 }: SolarSystemCanvasProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
@@ -73,11 +85,15 @@ export function SolarSystemCanvas({
   const orbitSpeedRef = useRef<number>(orbitSpeed);
   const onSelectRef = useRef(onSelectBody);
   const onHoverRef = useRef(onHoverChange);
+  const onAsteroidCatchRef = useRef(onAsteroidCatch);
+  const onAsteroidImpactRef = useRef(onAsteroidImpact);
 
   const cameraFlightRef = useRef<boolean>(false);
   const desiredCamPosRef = useRef<THREE.Vector3>(OVERVIEW_CAM_POS.clone());
   const desiredTargetRef = useRef<THREE.Vector3>(OVERVIEW_TARGET.clone());
-  const computeFocusGoalRef = useRef<((id: CelestialId | null) => void) | null>(null);
+  const computeFocusGoalRef = useRef<((id: CelestialId | null) => void) | null>(
+    null
+  );
 
   useEffect(() => {
     selectedIdRef.current = selectedId;
@@ -113,6 +129,14 @@ export function SolarSystemCanvas({
   useEffect(() => {
     onHoverRef.current = onHoverChange;
   }, [onHoverChange]);
+
+  useEffect(() => {
+    onAsteroidCatchRef.current = onAsteroidCatch;
+  }, [onAsteroidCatch]);
+
+  useEffect(() => {
+    onAsteroidImpactRef.current = onAsteroidImpact;
+  }, [onAsteroidImpact]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -157,7 +181,10 @@ export function SolarSystemCanvas({
 
     // Procedural Studio Environment reflections for metallic rings and probes
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTexture = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    const envTexture = pmremGenerator.fromScene(
+      new RoomEnvironment(),
+      0.04
+    ).texture;
     scene.environment = envTexture;
     pmremGenerator.dispose();
 
@@ -173,13 +200,60 @@ export function SolarSystemCanvas({
     rimLight.position.set(-22, 16, -24);
     scene.add(rimLight);
 
-    // Build Solar System & Cosmic Effects (asteroid belt, shooting stars, comet, nebula)
+    // Build Solar System & Cosmic Effects
     const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
     const solarBuild = buildSolarSystem(CELESTIAL_BODIES, maxAniso);
     scene.add(solarBuild.root);
 
     const cosmicEffects = buildCosmicEffects();
     scene.add(cosmicEffects.group);
+
+    // Pre-allocated collider snapshots for asteroid impacts
+    const colliders: CelestialCollider[] = CELESTIAL_BODIES.map((meta) => ({
+      id: meta.id,
+      pos: new THREE.Vector3(),
+      radius: meta.bodyRadius,
+      color: meta.primaryColor,
+      isStar: meta.kind === 'star',
+    }));
+
+    const syncColliders = () => {
+      for (let i = 0; i < colliders.length; i++) {
+        const col = colliders[i];
+        const rig = solarBuild.rigs.get(col.id);
+        if (rig) {
+          col.pos.copy(rig.pivotGroup.position);
+          col.radius = rig.meta.bodyRadius * rig.currentScale;
+        }
+      }
+    };
+    syncColliders();
+
+    const handleAsteroidImpact = (
+      colliderId: CelestialId,
+      impactPos: THREE.Vector3,
+      impactVelocity: THREE.Vector3
+    ) => {
+      const rig = solarBuild.rigs.get(colliderId);
+      if (rig) {
+        _tmpVecA.copy(impactVelocity);
+        if (_tmpVecA.lengthSq() < 0.01) {
+          _tmpVecA.subVectors(rig.pivotGroup.position, impactPos);
+        }
+        if (_tmpVecA.lengthSq() > 0.0001) {
+          _tmpVecA.normalize();
+        } else {
+          _tmpVecA.set(1, 0, 0);
+        }
+        const recoilStrength = rig.meta.kind === 'star' ? 1.4 : 4.8;
+        rig.recoilVel.addScaledVector(_tmpVecA, recoilStrength);
+        rig.recoilVel.y += (Math.random() - 0.5) * 1.2;
+
+        rig.wobbleVel.x += (Math.random() - 0.5) * 4.2;
+        rig.wobbleVel.y += (Math.random() - 0.5) * 4.2;
+      }
+      onAsteroidImpactRef.current?.(colliderId);
+    };
 
     // OrbitControls: Scroll zooms depth, drag orbits freely
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -225,10 +299,8 @@ export function SolarSystemCanvas({
       if (rig.meta.kind === 'star') {
         _tmpVecA.set(0.35, 0.38, 0.86).normalize();
       } else {
-        // Approach from sunlit side slightly elevated
         _tmpVecA.copy(worldPos).normalize();
         if (_tmpVecA.lengthSq() < 0.001) _tmpVecA.set(0, 0, 1);
-        // Rotate direction slightly around Y so star illuminates planet at an attractive 3/4 phase
         const cosA = Math.cos(0.55);
         const sinA = Math.sin(0.55);
         const rx = _tmpVecA.x * cosA - _tmpVecA.z * sinA;
@@ -240,7 +312,6 @@ export function SolarSystemCanvas({
         .copy(worldPos)
         .addScaledVector(_tmpVecA, dist);
 
-      // Offset controls target slightly right on desktop so the zoomed star sits on the left beside the expanded panel
       if (isDesktop) {
         _tmpVecB.subVectors(worldPos, desiredCamPosRef.current).normalize();
         _tmpRight.crossVectors(_tmpVecB, _tmpUp).normalize();
@@ -254,7 +325,7 @@ export function SolarSystemCanvas({
     };
     computeFocusGoalRef.current = computeFocusGoal;
 
-    // Raycasting for Hover & Click (Layer 1 only)
+    // Raycasting for Hover, Click & Asteroid Catch/Throw
     const raycaster = new THREE.Raycaster();
     raycaster.layers.set(1);
     const pointerNdc = new THREE.Vector2();
@@ -264,14 +335,121 @@ export function SolarSystemCanvas({
     let activeHoverProjectId: ProjectItem['id'] | undefined;
     let activeHoverObj: THREE.Object3D | null = null;
 
+    let hoveredAsteroidId: number | null = null;
+    let grabbedAsteroidId: number | null = null;
+    const grabPos = new THREE.Vector3();
+    const grabPrevPos = new THREE.Vector3();
+    const grabVel = new THREE.Vector3();
+    let lastGrabMoveTime = 0;
+
     const updatePointerNdc = (clientX: number, clientY: number) => {
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     };
 
+    const projectPointerToDragPlane = (out: THREE.Vector3): boolean => {
+      if (raycaster.ray.intersectPlane(_eclipticPlane, out)) {
+        const lenSq = out.x * out.x + out.z * out.z;
+        if (lenSq > 32 * 32) {
+          const scale = 32 / Math.sqrt(lenSq);
+          out.x *= scale;
+          out.z *= scale;
+        }
+        return true;
+      }
+      // Fallback if camera is looking nearly parallel to ecliptic
+      out.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 26);
+      out.y = 0.2;
+      return true;
+    };
+
+    const findBestAimTarget = (
+      origin: THREE.Vector3,
+      dir: THREE.Vector3
+    ): CelestialCollider | null => {
+      if (dir.lengthSq() < 0.04) return null;
+      _aimVec.copy(dir).normalize();
+      let bestCol: CelestialCollider | null = null;
+      let bestScore = 0.88; // ~28 deg assist cone
+
+      for (let i = 0; i < colliders.length; i++) {
+        const col = colliders[i];
+        _toColVec.subVectors(col.pos, origin);
+        const dist = _toColVec.length();
+        if (dist < 0.01 || dist > 38) continue;
+        _toColVec.divideScalar(dist);
+        const dot = _aimVec.dot(_toColVec);
+        if (dot > bestScore) {
+          bestScore = dot;
+          bestCol = col;
+        }
+      }
+      return bestCol;
+    };
+
     const handlePointerMove = (e: PointerEvent) => {
       const now = performance.now();
+
+      // Active asteroid dragging & aiming
+      if (grabbedAsteroidId !== null) {
+        updatePointerNdc(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointerNdc, camera);
+        projectPointerToDragPlane(_grabTargetPos);
+
+        const dtMove = Math.max((now - lastGrabMoveTime) / 1000, 0.008);
+        _instVel.subVectors(_grabTargetPos, grabPrevPos).divideScalar(dtMove);
+        // Clamp extreme spikes & blend smoothly for responsive flick feel
+        if (_instVel.length() > 42) {
+          _instVel.setLength(42);
+        }
+        grabVel.lerp(_instVel, 0.45);
+        grabPrevPos.copy(grabPos);
+        grabPos.copy(_grabTargetPos);
+        lastGrabMoveTime = now;
+
+        syncColliders();
+
+        // Check immediate direct smash if dragged directly onto any planet or star
+        for (let i = 0; i < colliders.length; i++) {
+          const col = colliders[i];
+          const hitDist = col.radius + 0.48;
+          if (grabPos.distanceToSquared(col.pos) <= hitDist * hitDist) {
+            _tmpVecA.subVectors(grabPos, col.pos);
+            if (_tmpVecA.lengthSq() > 0.0001) {
+              _tmpVecA.normalize();
+            } else {
+              _tmpVecA.set(0, 1, 0);
+            }
+            _impactPoint.copy(col.pos).addScaledVector(_tmpVecA, col.radius);
+            const smashVel =
+              grabVel.lengthSq() > 1
+                ? grabVel.clone()
+                : _tmpVecA.clone().multiplyScalar(-12);
+
+            const caughtId = grabbedAsteroidId;
+            grabbedAsteroidId = null;
+            hoveredAsteroidId = null;
+            controls.enabled = true;
+            renderer.domElement.style.cursor = 'default';
+            onHoverRef.current(null);
+
+            cosmicEffects.triggerDirectImpact(
+              caughtId,
+              col,
+              _impactPoint,
+              smashVel,
+              handleAsteroidImpact
+            );
+            return;
+          }
+        }
+
+        cosmicEffects.updateHeldAsteroid(grabPos);
+        onHoverRef.current(null);
+        return;
+      }
+
       if (now - lastHoverCheck < 28) return;
       lastHoverCheck = now;
 
@@ -280,6 +458,11 @@ export function SolarSystemCanvas({
       const hits = raycaster.intersectObjects(solarBuild.hitProxies, false);
 
       if (hits.length > 0) {
+        if (hoveredAsteroidId !== null) {
+          hoveredAsteroidId = null;
+          cosmicEffects.setHoveredAsteroid(null);
+        }
+
         const satHit = hits.find((h) => h.object.userData.projectId);
         const primaryHit = satHit ?? hits[0];
         const hitId = primaryHit.object.userData.celestialId as CelestialId;
@@ -318,37 +501,112 @@ export function SolarSystemCanvas({
           activeHoverId = null;
           activeHoverProjectId = undefined;
           activeHoverObj = null;
-          renderer.domElement.style.cursor = 'grab';
+          renderer.domElement.style.cursor = 'default';
           onHoverRef.current(null);
         }
 
-        // Check pointer intersection with ecliptic plane around the asteroid belt (r = 12.6..16.8)
-        if (raycaster.ray.intersectPlane(_eclipticPlane, _eclipticHit)) {
-          const distFromOriginSq =
-            _eclipticHit.x * _eclipticHit.x + _eclipticHit.z * _eclipticHit.z;
-          if (distFromOriginSq >= 158 && distFromOriginSq <= 282) {
-            cosmicEffects.setBeltDisturbance(_eclipticHit);
+        // Check catchable belt asteroid under cursor (subtle 3D highlight, no icon/tooltip)
+        const astHit = cosmicEffects.findAsteroidNearRay(raycaster.ray, 0.72);
+        if (astHit) {
+          hoveredAsteroidId = astHit.instanceId;
+          cosmicEffects.setHoveredAsteroid(astHit.instanceId);
+          cosmicEffects.setBeltDisturbance(astHit.worldPos);
+        } else {
+          if (hoveredAsteroidId !== null) {
+            hoveredAsteroidId = null;
+            cosmicEffects.setHoveredAsteroid(null);
+          }
+
+          // Check pointer intersection with ecliptic plane around the asteroid belt (r = 12.6..16.8)
+          if (raycaster.ray.intersectPlane(_eclipticPlane, _eclipticHit)) {
+            const distFromOriginSq =
+              _eclipticHit.x * _eclipticHit.x + _eclipticHit.z * _eclipticHit.z;
+            if (distFromOriginSq >= 158 && distFromOriginSq <= 282) {
+              cosmicEffects.setBeltDisturbance(_eclipticHit);
+            } else {
+              cosmicEffects.setBeltDisturbance(null);
+            }
           } else {
             cosmicEffects.setBeltDisturbance(null);
           }
-        } else {
-          cosmicEffects.setBeltDisturbance(null);
         }
       }
     };
 
     const handlePointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
       pointerDownPos = { x: e.clientX, y: e.clientY };
-      if (!activeHoverId) {
-        renderer.domElement.style.cursor = 'grabbing';
+
+      updatePointerNdc(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const planetHits = raycaster.intersectObjects(
+        solarBuild.hitProxies,
+        false
+      );
+
+      // Only catch an asteroid if pointer isn't clicking a planet/star
+      if (planetHits.length === 0) {
+        const astHit = cosmicEffects.findAsteroidNearRay(raycaster.ray, 0.78);
+        if (astHit) {
+          grabbedAsteroidId = astHit.instanceId;
+          hoveredAsteroidId = null;
+          controls.enabled = false;
+          cameraFlightRef.current = false;
+
+          cosmicEffects.catchAsteroid(astHit.instanceId, astHit.worldPos);
+          grabPos.copy(astHit.worldPos);
+          grabPrevPos.copy(astHit.worldPos);
+          grabVel.set(0, 0, 0);
+          lastGrabMoveTime = performance.now();
+
+          onHoverRef.current(null);
+          onAsteroidCatchRef.current?.();
+          return;
+        }
       }
     };
 
     const handlePointerUp = (e: PointerEvent) => {
-      renderer.domElement.style.cursor = activeHoverId ? 'pointer' : 'grab';
+      if (grabbedAsteroidId !== null) {
+        const now = performance.now();
+        controls.enabled = true;
+        renderer.domElement.style.cursor = 'default';
+        onHoverRef.current(null);
+
+        // If user paused before releasing, decay throw velocity
+        if (now - lastGrabMoveTime > 125) {
+          grabVel.multiplyScalar(0.15);
+        } else {
+          grabVel.multiplyScalar(1.3);
+        }
+
+        if (grabVel.length() > 36) {
+          grabVel.setLength(36);
+        }
+
+        // Subtle gravitational aim assist if flung toward a planet or star
+        syncColliders();
+        const aimTarget = findBestAimTarget(grabPos, grabVel);
+        if (aimTarget && grabVel.length() > 2.2) {
+          const speed = Math.max(grabVel.length(), 14);
+          _toColVec.subVectors(aimTarget.pos, grabPos).normalize();
+          _aimVec
+            .copy(grabVel)
+            .normalize()
+            .lerp(_toColVec, 0.55)
+            .normalize()
+            .multiplyScalar(speed);
+          grabVel.copy(_aimVec);
+        }
+
+        cosmicEffects.launchHeldAsteroid(grabbedAsteroidId, grabVel);
+        grabbedAsteroidId = null;
+        return;
+      }
+
+      renderer.domElement.style.cursor = activeHoverId ? 'pointer' : 'default';
       const dx = e.clientX - pointerDownPos.x;
       const dy = e.clientY - pointerDownPos.y;
-      // Only trigger click selection if pointer didn't drag the orbit camera
       if (dx * dx + dy * dy < 36) {
         updatePointerNdc(e.clientX, e.clientY);
         raycaster.setFromCamera(pointerNdc, camera);
@@ -366,6 +624,15 @@ export function SolarSystemCanvas({
     };
 
     const handlePointerLeave = () => {
+      if (grabbedAsteroidId !== null) {
+        cosmicEffects.cancelHeldAsteroid(grabbedAsteroidId);
+        grabbedAsteroidId = null;
+        controls.enabled = true;
+      }
+      if (hoveredAsteroidId !== null) {
+        hoveredAsteroidId = null;
+        cosmicEffects.setHoveredAsteroid(null);
+      }
       activeHoverId = null;
       activeHoverProjectId = undefined;
       activeHoverObj = null;
@@ -374,11 +641,12 @@ export function SolarSystemCanvas({
       onHoverRef.current(null);
     };
 
-    renderer.domElement.style.cursor = 'grab';
+    renderer.domElement.style.cursor = 'default';
     renderer.domElement.addEventListener('pointermove', handlePointerMove);
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
     renderer.domElement.addEventListener('pointerup', handlePointerUp);
     renderer.domElement.addEventListener('pointerleave', handlePointerLeave);
+    renderer.domElement.addEventListener('pointercancel', handlePointerLeave);
 
     // WebGL Context Loss safety
     const onContextLost = (e: Event) => {
@@ -389,7 +657,10 @@ export function SolarSystemCanvas({
       setWebglUnavailable(false);
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
-    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+    renderer.domElement.addEventListener(
+      'webglcontextrestored',
+      onContextRestored
+    );
 
     // Resize listener
     const handleResize = () => {
@@ -443,24 +714,55 @@ export function SolarSystemCanvas({
       const currentHovered = hoveredIdRef.current;
       const motionFactor = prefersReducedMotion ? 0.15 : 1;
 
-      // Update starfield (with subtle warp boost during focus flight) & cosmic effects
+      // Update starfield (with subtle warp boost during focus flight)
       const warpBoost = cameraFlightRef.current ? 3.5 : 1;
-      solarBuild.starfield.rotation.y += delta * 0.008 * warpBoost * motionFactor;
-      cosmicEffects.update(delta, elapsed, motionFactor);
+      solarBuild.starfield.rotation.y +=
+        delta * 0.008 * warpBoost * motionFactor;
 
-      // Update each celestial body
+      // Update each celestial body + kinetic impact recoil spring
       solarBuild.rigs.forEach((rig) => {
         const isSel = currentSelected === rig.meta.id;
         const isHov = currentHovered === rig.meta.id;
 
+        // Damped spring return for impact recoil & wobble
+        const recoilStiff = 28;
+        const recoilDamp = 6.2;
+        rig.recoilVel.x +=
+          (-recoilStiff * rig.recoilOffset.x - recoilDamp * rig.recoilVel.x) *
+          delta;
+        rig.recoilVel.y +=
+          (-recoilStiff * rig.recoilOffset.y - recoilDamp * rig.recoilVel.y) *
+          delta;
+        rig.recoilVel.z +=
+          (-recoilStiff * rig.recoilOffset.z - recoilDamp * rig.recoilVel.z) *
+          delta;
+        rig.recoilOffset.addScaledVector(rig.recoilVel, delta);
+
+        const wobStiff = 34;
+        const wobDamp = 5.4;
+        rig.wobbleVel.x +=
+          (-wobStiff * rig.wobbleRot.x - wobDamp * rig.wobbleVel.x) * delta;
+        rig.wobbleVel.y +=
+          (-wobStiff * rig.wobbleRot.y - wobDamp * rig.wobbleVel.y) * delta;
+        rig.wobbleRot.x += rig.wobbleVel.x * delta;
+        rig.wobbleRot.y += rig.wobbleVel.y * delta;
+
         // Axial spin & satellite motion
-        rig.bodyGroup.rotation.y += delta * (rig.meta.kind === 'star' ? 0.14 : 0.25) * motionFactor;
+        rig.bodyGroup.rotation.y +=
+          delta * (rig.meta.kind === 'star' ? 0.14 : 0.25) * motionFactor;
+        rig.bodyGroup.rotation.x = rig.wobbleRot.x;
+        rig.bodyGroup.rotation.z = rig.wobbleRot.y;
+
         if (rig.satelliteOrbit) {
           rig.satelliteOrbit.rotation.y += delta * 0.72 * motionFactor;
         }
 
-        // Orbital progression (pauses when inspecting any body so focus stays locked; slows gently on hover)
-        if (rig.meta.orbitRadius > 0 && isOrbitingRef.current && !currentSelected) {
+        // Orbital progression (pauses when inspecting any body; slows gently on hover)
+        if (
+          rig.meta.orbitRadius > 0 &&
+          isOrbitingRef.current &&
+          !currentSelected
+        ) {
           const hoverBrake = currentHovered ? 0.22 : 1;
           rig.angle +=
             delta *
@@ -468,17 +770,23 @@ export function SolarSystemCanvas({
             orbitSpeedRef.current *
             hoverBrake *
             motionFactor;
+        }
+
+        if (rig.meta.orbitRadius > 0) {
           rig.pivotGroup.position.set(
-            Math.cos(rig.angle) * rig.meta.orbitRadius,
+            Math.cos(rig.angle) * rig.meta.orbitRadius + rig.recoilOffset.x,
             Math.sin(rig.angle) *
               Math.sin(rig.meta.orbitInclination) *
               rig.meta.orbitRadius *
-              0.25,
-            Math.sin(rig.angle) * rig.meta.orbitRadius
+              0.25 +
+              rig.recoilOffset.y,
+            Math.sin(rig.angle) * rig.meta.orbitRadius + rig.recoilOffset.z
           );
+        } else {
+          rig.pivotGroup.position.copy(rig.recoilOffset);
         }
 
-        // Smooth scale expansion on hover or click-focus ("star expands")
+        // Smooth scale expansion on hover or click-focus
         const targetScale = isSel ? 1.28 : isHov ? 1.15 : 1.0;
         rig.currentScale = THREE.MathUtils.damp(
           rig.currentScale,
@@ -488,7 +796,6 @@ export function SolarSystemCanvas({
         );
         rig.bodyGroup.scale.setScalar(rig.currentScale);
 
-        // Brighten orbit line & halo on hover/select
         if (rig.orbitMaterial) {
           const targetOpacity = isSel ? 0.72 : isHov ? 0.55 : 0.22;
           rig.orbitMaterial.opacity = THREE.MathUtils.damp(
@@ -505,8 +812,18 @@ export function SolarSystemCanvas({
         }
       });
 
-      // Keep hovered label anchored cleanly as scene moves
-      if (activeHoverId) {
+      // Sync colliders and update cosmic effects + projectile impacts
+      syncColliders();
+      cosmicEffects.update(
+        delta,
+        elapsed,
+        motionFactor,
+        colliders,
+        handleAsteroidImpact
+      );
+
+      // Keep hovered planet label anchored cleanly as scene moves
+      if (activeHoverId && grabbedAsteroidId === null) {
         const rect = renderer.domElement.getBoundingClientRect();
         if (activeHoverProjectId && activeHoverObj) {
           activeHoverObj.getWorldPosition(_satWorldPos);
@@ -611,9 +928,19 @@ export function SolarSystemCanvas({
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
-      renderer.domElement.removeEventListener('pointerleave', handlePointerLeave);
+      renderer.domElement.removeEventListener(
+        'pointerleave',
+        handlePointerLeave
+      );
+      renderer.domElement.removeEventListener(
+        'pointercancel',
+        handlePointerLeave
+      );
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
-      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+      renderer.domElement.removeEventListener(
+        'webglcontextrestored',
+        onContextRestored
+      );
 
       controls.dispose();
       solarBuild.disposables.forEach((d) => d.dispose());

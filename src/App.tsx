@@ -18,7 +18,12 @@ import {
   type CelestialId,
   type ProjectItem,
 } from './data/portfolioData';
-import { playCelestialChime } from './three/soundEffects';
+import {
+  playAsteroidCatch,
+  playAsteroidImpact,
+  playCelestialChime,
+  playSoundToggleConfirm,
+} from './three/soundEffects';
 
 const SPEED_OPTIONS = [0.5, 1, 2];
 
@@ -108,6 +113,10 @@ export default function App() {
         resetSignal={resetSignal}
         onSelectBody={handleSelectBody}
         onHoverChange={setHoverInfo}
+        onAsteroidCatch={() => playAsteroidCatch(soundEnabled)}
+        onAsteroidImpact={(id) =>
+          playAsteroidImpact(soundEnabled, id === 'about')
+        }
       />
 
       {/* Top Bar */}
@@ -128,7 +137,7 @@ export default function App() {
             Chemical Systems, Web Dev &amp; AI / ML
           </h1>
           <p className="font-body text-body-md text-on-surface-variant">
-            Drag to orbit · Scroll to zoom · Click any star or planet to expand
+            Drag to orbit · Click bodies to expand · Catch &amp; fling asteroids at planets
           </p>
         </div>
       )}
@@ -159,7 +168,15 @@ export default function App() {
         onSelectBody={handleSelectBody}
         onToggleOrbit={() => setIsOrbiting((prev) => !prev)}
         onCycleSpeed={handleCycleSpeed}
-        onToggleSound={() => setSoundEnabled((prev) => !prev)}
+        onToggleSound={() =>
+          setSoundEnabled((prev) => {
+            const next = !prev;
+            if (next) {
+              playSoundToggleConfirm();
+            }
+            return next;
+          })
+        }
         onResetView={handleResetView}
         onToggleCollapse={() => setDockCollapsed((prev) => !prev)}
       />

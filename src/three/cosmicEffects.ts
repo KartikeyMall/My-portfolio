@@ -1,9 +1,51 @@
 import * as THREE from 'three';
+import type { CelestialId } from '../data/portfolioData';
+
+export interface CelestialCollider {
+  id: CelestialId;
+  pos: THREE.Vector3;
+  radius: number;
+  color: string;
+  isStar: boolean;
+}
+
+export interface AsteroidHitResult {
+  instanceId: number;
+  worldPos: THREE.Vector3;
+}
+
+export type ImpactCallback = (
+  colliderId: CelestialId,
+  impactPos: THREE.Vector3,
+  impactVelocity: THREE.Vector3
+) => void;
 
 export interface CosmicEffectsSystem {
   group: THREE.Group;
   setBeltDisturbance: (worldPoint: THREE.Vector3 | null) => void;
-  update: (delta: number, elapsed: number, motionFactor: number) => void;
+  setHoveredAsteroid: (instanceId: number | null) => void;
+  findAsteroidNearRay: (
+    ray: THREE.Ray,
+    maxSnapRadius?: number
+  ) => AsteroidHitResult | null;
+  catchAsteroid: (instanceId: number, initialWorldPos: THREE.Vector3) => void;
+  updateHeldAsteroid: (worldPos: THREE.Vector3) => void;
+  launchHeldAsteroid: (instanceId: number, velocity: THREE.Vector3) => void;
+  cancelHeldAsteroid: (instanceId: number) => void;
+  triggerDirectImpact: (
+    instanceId: number | null,
+    collider: CelestialCollider,
+    impactPos: THREE.Vector3,
+    impactVelocity: THREE.Vector3,
+    onImpact?: ImpactCallback
+  ) => void;
+  update: (
+    delta: number,
+    elapsed: number,
+    motionFactor: number,
+    colliders?: CelestialCollider[],
+    onImpact?: ImpactCallback
+  ) => void;
   disposables: Array<{ dispose: () => void }>;
 }
 
@@ -19,6 +61,38 @@ interface ShootingStar {
   velocity: THREE.Vector3;
 }
 
+interface ThrownProjectile {
+  active: boolean;
+  group: THREE.Group;
+  trailLine: THREE.Line;
+  trailPositions: Float32Array;
+  trailMat: THREE.LineBasicMaterial;
+  velocity: THREE.Vector3;
+  spin: THREE.Vector3;
+  age: number;
+  maxAge: number;
+  sourceInstanceId: number | null;
+}
+
+interface ImpactBurst {
+  active: boolean;
+  age: number;
+  duration: number;
+  origin: THREE.Vector3;
+  ringMesh: THREE.Mesh;
+  ringMat: THREE.MeshBasicMaterial;
+  outerRingMesh: THREE.Mesh;
+  outerRingMat: THREE.MeshBasicMaterial;
+  flashSprite: THREE.Sprite;
+  flashMat: THREE.SpriteMaterial;
+  flashLight: THREE.PointLight;
+  debrisPoints: THREE.Points;
+  debrisPositions: Float32Array;
+  debrisVelocities: Float32Array;
+  debrisMat: THREE.PointsMaterial;
+  isStar: boolean;
+}
+
 const _cometPos = new THREE.Vector3();
 const _tailDir = new THREE.Vector3();
 const _upAxis = new THREE.Vector3(0, 1, 0);
@@ -28,6 +102,11 @@ const _tmpQuat = new THREE.Quaternion();
 const _dummy = new THREE.Object3D();
 const _invBeltMatrix = new THREE.Matrix4();
 const _localCursor = new THREE.Vector3();
+const _tmpWorld = new THREE.Vector3();
+const _tmpNormal = new THREE.Vector3();
+const _tmpToTarget = new THREE.Vector3();
+const _tmpColor = new THREE.Color();
+const _hoverHighlightColor = new THREE.Color('#93C5FD');
 
 function createSoftParticleTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -55,7 +134,7 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
   const particleTex = createSoftParticleTexture();
   disposables.push(particleTex);
 
-  // 1. Instanced Asteroid Belt with Spring-Return Hover Disturbance
+  // 1. Instanced Asteroid Belt with Spring-Return Hover Disturbance + Catch/Respawn
   const asteroidCount = 280;
   const baseRockGeo = new THREE.DodecahedronGeometry(0.14, 0);
   const posAttr = baseRockGeo.attributes.position;
@@ -63,7 +142,8 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
     const vx = posAttr.getX(i);
     const vy = posAttr.getY(i);
     const vz = posAttr.getZ(i);
-    const warp = 0.84 + 0.32 * Math.abs(Math.sin(vx * 13.7 + vy * 7.3 + vz * 5.1));
+    const warp =
+      0.84 + 0.32 * Math.abs(Math.sin(vx * 13.7 + vy * 7.3 + vz * 5.1));
     posAttr.setXYZ(i, vx * warp, vy * (warp * 0.78), vz * warp);
   }
   baseRockGeo.computeVertexNormals();
@@ -87,6 +167,10 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
   const velOffset = new Float32Array(asteroidCount * 3);
   const baseRot = new Float32Array(asteroidCount * 3);
   const baseScale = new Float32Array(asteroidCount * 3);
+  const baseColors: THREE.Color[] = [];
+  const beltScaleFactor = new Float32Array(asteroidCount);
+  const beltCaptured = new Uint8Array(asteroidCount);
+  const beltRespawnTimer = new Float32Array(asteroidCount);
 
   const rockPalette = [
     new THREE.Color('#64748B'),
@@ -97,7 +181,7 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
 
   for (let i = 0; i < asteroidCount; i++) {
     const angle = (i / asteroidCount) * Math.PI * 2 + Math.sin(i * 3.17) * 0.15;
-    const radius = 14.05 + ((i * 37) % 100) / 100 * 1.45;
+    const radius = 14.05 + (((i * 37) % 100) / 100) * 1.45;
     const yOffset = Math.sin(i * 11.43) * 0.5 * 0.75;
 
     const px = Math.cos(angle) * radius;
@@ -108,7 +192,7 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
     const ry = (i * 1.31) % Math.PI;
     const rz = (i * 0.41) % Math.PI;
 
-    const s = 0.45 + ((i * 53) % 100) / 100 * 1.15;
+    const s = 0.45 + (((i * 53) % 100) / 100) * 1.15;
     const sx = s;
     const sy = s * 0.82;
     const sz = s * 1.1;
@@ -124,13 +208,17 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
     baseScale[i * 3] = sx;
     baseScale[i * 3 + 1] = sy;
     baseScale[i * 3 + 2] = sz;
+    beltScaleFactor[i] = 1;
+
+    const col = rockPalette[i % rockPalette.length];
+    baseColors.push(col);
 
     _dummy.position.set(px, py, pz);
     _dummy.rotation.set(rx, ry, rz);
     _dummy.scale.set(sx, sy, sz);
     _dummy.updateMatrix();
     asteroidBelt.setMatrixAt(i, _dummy.matrix);
-    asteroidBelt.setColorAt(i, rockPalette[i % rockPalette.length]);
+    asteroidBelt.setColorAt(i, col);
   }
   asteroidBelt.instanceMatrix.needsUpdate = true;
   if (asteroidBelt.instanceColor) {
@@ -159,8 +247,7 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
     dustPositions[i * 3 + 1] = height;
     dustPositions[i * 3 + 2] = Math.sin(angle) * radius;
 
-    const col =
-      radius < 7 ? cWarmCore : i % 3 === 0 ? cIndigo : cCobalt;
+    const col = radius < 7 ? cWarmCore : i % 3 === 0 ? cIndigo : cCobalt;
     dustColors[i * 3] = col.r;
     dustColors[i * 3 + 1] = col.g;
     dustColors[i * 3 + 2] = col.b;
@@ -297,10 +384,310 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
     });
   }
 
+  // 6. Held Asteroid Visual (clean rock + subtle glow, no target icon or aim line)
+  const heldGroup = new THREE.Group();
+  heldGroup.visible = false;
+
+  const heldRockMat = new THREE.MeshStandardMaterial({
+    color: '#CBD5E1',
+    emissive: '#5B8CFF',
+    emissiveIntensity: 0.45,
+    roughness: 0.65,
+    metalness: 0.35,
+    flatShading: true,
+  });
+  const heldRockMesh = new THREE.Mesh(baseRockGeo, heldRockMat);
+  heldRockMesh.scale.setScalar(2.1);
+  heldGroup.add(heldRockMesh);
+
+  const heldGlowMat = new THREE.SpriteMaterial({
+    map: particleTex,
+    color: '#93C5FD',
+    transparent: true,
+    opacity: 0.72,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const heldGlow = new THREE.Sprite(heldGlowMat);
+  heldGlow.scale.set(1.35, 1.35, 1);
+  heldGroup.add(heldGlow);
+  group.add(heldGroup);
+  disposables.push(heldRockMat, heldGlowMat);
+
+  // 7. Thrown Asteroid Projectile Pool
+  const projectiles: ThrownProjectile[] = [];
+  const projRockMat = new THREE.MeshStandardMaterial({
+    color: '#E2E8F0',
+    emissive: '#F59E0B',
+    emissiveIntensity: 0.65,
+    roughness: 0.55,
+    metalness: 0.3,
+    flatShading: true,
+  });
+  const projFlareMat = new THREE.SpriteMaterial({
+    map: particleTex,
+    color: '#F59E0B',
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  disposables.push(projRockMat, projFlareMat);
+
+  for (let i = 0; i < 6; i++) {
+    const pGroup = new THREE.Group();
+    pGroup.visible = false;
+
+    const rock = new THREE.Mesh(baseRockGeo, projRockMat);
+    rock.scale.setScalar(2.0);
+    pGroup.add(rock);
+
+    const flare = new THREE.Sprite(projFlareMat);
+    flare.scale.set(1.4, 1.4, 1);
+    pGroup.add(flare);
+    group.add(pGroup);
+
+    const trailPositions = new Float32Array(2 * 3);
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(trailPositions, 3)
+    );
+    const trailMat = new THREE.LineBasicMaterial({
+      color: '#FBBF24',
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const trailLine = new THREE.Line(trailGeo, trailMat);
+    trailLine.visible = false;
+    trailLine.frustumCulled = false;
+    group.add(trailLine);
+    disposables.push(trailGeo, trailMat);
+
+    projectiles.push({
+      active: false,
+      group: pGroup,
+      trailLine,
+      trailPositions,
+      trailMat,
+      velocity: new THREE.Vector3(),
+      spin: new THREE.Vector3(),
+      age: 0,
+      maxAge: 3.5,
+      sourceInstanceId: null,
+    });
+  }
+
+  // 8. Impact Shockwaves, Debris Bursts & Pooled Flash Lights
+  const impactBursts: ImpactBurst[] = [];
+  const debrisCount = 32;
+  const shockRingGeo = new THREE.RingGeometry(0.45, 0.72, 36);
+  const outerRingGeo = new THREE.TorusGeometry(0.55, 0.045, 8, 40);
+  disposables.push(shockRingGeo, outerRingGeo);
+
+  for (let i = 0; i < 4; i++) {
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: '#FDE68A',
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const ringMesh = new THREE.Mesh(shockRingGeo, ringMat);
+    ringMesh.visible = false;
+    group.add(ringMesh);
+
+    const outerRingMat = new THREE.MeshBasicMaterial({
+      color: '#5B8CFF',
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const outerRingMesh = new THREE.Mesh(outerRingGeo, outerRingMat);
+    outerRingMesh.visible = false;
+    group.add(outerRingMesh);
+
+    const flashMat = new THREE.SpriteMaterial({
+      map: particleTex,
+      color: '#FEF3C7',
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const flashSprite = new THREE.Sprite(flashMat);
+    flashSprite.visible = false;
+    group.add(flashSprite);
+
+    const flashLight = new THREE.PointLight('#FDE68A', 0, 18, 1.5);
+    group.add(flashLight);
+
+    const debrisPositions = new Float32Array(debrisCount * 3);
+    const debrisVelocities = new Float32Array(debrisCount * 3);
+    const debrisGeo = new THREE.BufferGeometry();
+    debrisGeo.setAttribute(
+      'position',
+      new THREE.BufferAttribute(debrisPositions, 3)
+    );
+    const debrisMat = new THREE.PointsMaterial({
+      map: particleTex,
+      color: '#FBBF24',
+      size: 0.45,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const debrisPoints = new THREE.Points(debrisGeo, debrisMat);
+    debrisPoints.visible = false;
+    debrisPoints.frustumCulled = false;
+    group.add(debrisPoints);
+
+    disposables.push(
+      ringMat,
+      outerRingMat,
+      flashMat,
+      debrisGeo,
+      debrisMat
+    );
+
+    impactBursts.push({
+      active: false,
+      age: 0,
+      duration: 1.05,
+      origin: new THREE.Vector3(),
+      ringMesh,
+      ringMat,
+      outerRingMesh,
+      outerRingMat,
+      flashSprite,
+      flashMat,
+      flashLight,
+      debrisPoints,
+      debrisPositions,
+      debrisVelocities,
+      debrisMat,
+      isStar: false,
+    });
+  }
+
   let cometAngle = 0.8;
   let beltCursorActive = false;
   const beltCursorWorld = new THREE.Vector3();
   let beltNeedsSync = false;
+  let hoveredInstanceId: number | null = null;
+  let colorsDirty = false;
+
+  const syncSingleInstance = (i: number) => {
+    const idx = i * 3;
+    const scaleMult = beltCaptured[i] ? 0 : beltScaleFactor[i];
+    const hoverMult = i === hoveredInstanceId && !beltCaptured[i] ? 1.65 : 1;
+    const s = scaleMult * hoverMult;
+
+    _dummy.position.set(
+      basePos[idx] + curOffset[idx],
+      basePos[idx + 1] + curOffset[idx + 1],
+      basePos[idx + 2] + curOffset[idx + 2]
+    );
+    _dummy.rotation.set(
+      baseRot[idx] + curOffset[idx] * 0.9,
+      baseRot[idx + 1] + curOffset[idx + 2] * 0.9,
+      baseRot[idx + 2] + curOffset[idx + 1] * 0.9
+    );
+    _dummy.scale.set(
+      baseScale[idx] * s,
+      baseScale[idx + 1] * s,
+      baseScale[idx + 2] * s
+    );
+    _dummy.updateMatrix();
+    asteroidBelt.setMatrixAt(i, _dummy.matrix);
+  };
+
+  const spawnImpactEffect = (
+    impactPos: THREE.Vector3,
+    planetPos: THREE.Vector3,
+    colorHex: string,
+    isStar: boolean
+  ) => {
+    const slot =
+      impactBursts.find((b) => !b.active) ??
+      impactBursts.reduce((oldest, cur) =>
+        cur.age > oldest.age ? cur : oldest
+      );
+
+    slot.active = true;
+    slot.age = 0;
+    slot.duration = isStar ? 1.2 : 1.0;
+    slot.isStar = isStar;
+    slot.origin.copy(impactPos);
+
+    _tmpNormal.subVectors(impactPos, planetPos);
+    if (_tmpNormal.lengthSq() < 0.001) {
+      _tmpNormal.set(0, 1, 0);
+    } else {
+      _tmpNormal.normalize();
+    }
+
+    _tmpColor.set(colorHex);
+
+    // Orient primary shockwave tangent to the planet impact point
+    _tmpQuat.setFromUnitVectors(_upAxis, _tmpNormal);
+    slot.ringMesh.position.copy(impactPos);
+    slot.ringMesh.quaternion.copy(_tmpQuat);
+    slot.ringMesh.rotateX(Math.PI / 2);
+    slot.ringMesh.scale.setScalar(0.3);
+    slot.ringMesh.visible = true;
+    slot.ringMat.color.copy(isStar ? cWarmCore : _tmpColor);
+    slot.ringMat.opacity = 1;
+
+    slot.outerRingMesh.position.copy(impactPos);
+    slot.outerRingMesh.rotation.set(Math.PI / 2, 0, 0);
+    slot.outerRingMesh.scale.setScalar(0.4);
+    slot.outerRingMesh.visible = true;
+    slot.outerRingMat.color.set(isStar ? '#FDE68A' : '#F59E0B');
+    slot.outerRingMat.opacity = 0.9;
+
+    slot.flashSprite.position.copy(impactPos);
+    slot.flashSprite.scale.setScalar(isStar ? 4.4 : 3.2);
+    slot.flashSprite.visible = true;
+    slot.flashMat.color.set(isStar ? '#FEF3C7' : '#FDE68A');
+    slot.flashMat.opacity = 1;
+
+    slot.flashLight.position.copy(impactPos);
+    slot.flashLight.color.set(isStar ? '#F59E0B' : colorHex);
+    slot.flashLight.intensity = isStar ? 48 : 34;
+
+    // Seed radial 3D debris particles outward from the impact surface
+    for (let d = 0; d < debrisCount; d++) {
+      const di = d * 3;
+      slot.debrisPositions[di] = impactPos.x;
+      slot.debrisPositions[di + 1] = impactPos.y;
+      slot.debrisPositions[di + 2] = impactPos.z;
+
+      const theta = (d / debrisCount) * Math.PI * 2 + Math.random() * 0.4;
+      const spreadY = (Math.random() - 0.35) * 2.2;
+      const speed = (isStar ? 4.2 : 3.2) + Math.random() * 5.2;
+
+      const vx =
+        (_tmpNormal.x * 0.65 + Math.cos(theta) * 0.85) * speed;
+      const vy = (_tmpNormal.y * 0.55 + spreadY * 0.5) * speed;
+      const vz =
+        (_tmpNormal.z * 0.65 + Math.sin(theta) * 0.85) * speed;
+
+      slot.debrisVelocities[di] = vx;
+      slot.debrisVelocities[di + 1] = vy;
+      slot.debrisVelocities[di + 2] = vz;
+    }
+    slot.debrisPoints.geometry.attributes.position.needsUpdate = true;
+    slot.debrisPoints.visible = true;
+    slot.debrisMat.color.set(isStar ? '#FDE68A' : colorHex);
+    slot.debrisMat.opacity = 1;
+  };
 
   const setBeltDisturbance = (worldPoint: THREE.Vector3 | null) => {
     if (worldPoint) {
@@ -311,7 +698,163 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
     }
   };
 
-  const update = (delta: number, elapsed: number, motionFactor: number) => {
+  const setHoveredAsteroid = (instanceId: number | null) => {
+    if (hoveredInstanceId === instanceId) return;
+    const prev = hoveredInstanceId;
+    hoveredInstanceId = instanceId;
+
+    if (prev !== null && prev >= 0 && prev < asteroidCount) {
+      asteroidBelt.setColorAt(prev, baseColors[prev]);
+      syncSingleInstance(prev);
+      colorsDirty = true;
+      beltNeedsSync = true;
+    }
+    if (instanceId !== null && instanceId >= 0 && instanceId < asteroidCount) {
+      asteroidBelt.setColorAt(instanceId, _hoverHighlightColor);
+      syncSingleInstance(instanceId);
+      colorsDirty = true;
+      beltNeedsSync = true;
+    }
+    if (colorsDirty && asteroidBelt.instanceColor) {
+      asteroidBelt.instanceColor.needsUpdate = true;
+      colorsDirty = false;
+    }
+    if (beltNeedsSync) {
+      asteroidBelt.instanceMatrix.needsUpdate = true;
+    }
+  };
+
+  const findAsteroidNearRay = (
+    ray: THREE.Ray,
+    maxSnapRadius = 0.65
+  ): AsteroidHitResult | null => {
+    asteroidBelt.updateMatrixWorld();
+    const maxSq = maxSnapRadius * maxSnapRadius;
+    let bestId = -1;
+    let bestCamDistSq = Infinity;
+    const bestPos = new THREE.Vector3();
+
+    for (let i = 0; i < asteroidCount; i++) {
+      if (beltCaptured[i]) continue;
+      const idx = i * 3;
+      _tmpWorld
+        .set(
+          basePos[idx] + curOffset[idx],
+          basePos[idx + 1] + curOffset[idx + 1],
+          basePos[idx + 2] + curOffset[idx + 2]
+        )
+        .applyMatrix4(asteroidBelt.matrixWorld);
+
+      const rayDistSq = ray.distanceSqToPoint(_tmpWorld);
+      if (rayDistSq <= maxSq) {
+        const camDistSq = ray.origin.distanceToSquared(_tmpWorld);
+        if (camDistSq < bestCamDistSq) {
+          bestCamDistSq = camDistSq;
+          bestId = i;
+          bestPos.copy(_tmpWorld);
+        }
+      }
+    }
+
+    if (bestId === -1) return null;
+    return { instanceId: bestId, worldPos: bestPos };
+  };
+
+  const catchAsteroid = (instanceId: number, initialWorldPos: THREE.Vector3) => {
+    if (instanceId < 0 || instanceId >= asteroidCount) return;
+    beltCaptured[instanceId] = 1;
+    beltRespawnTimer[instanceId] = 0;
+    beltScaleFactor[instanceId] = 0;
+    if (hoveredInstanceId === instanceId) {
+      asteroidBelt.setColorAt(instanceId, baseColors[instanceId]);
+      if (asteroidBelt.instanceColor) {
+        asteroidBelt.instanceColor.needsUpdate = true;
+      }
+      hoveredInstanceId = null;
+    }
+    syncSingleInstance(instanceId);
+    asteroidBelt.instanceMatrix.needsUpdate = true;
+
+    heldGroup.position.copy(initialWorldPos);
+    heldGroup.position.y = Math.max(initialWorldPos.y, 0.35);
+    heldGroup.visible = true;
+  };
+
+  const updateHeldAsteroid = (worldPos: THREE.Vector3) => {
+    heldGroup.position.set(worldPos.x, Math.max(worldPos.y, 0.35), worldPos.z);
+    heldGroup.visible = true;
+  };
+
+  const launchHeldAsteroid = (instanceId: number, velocity: THREE.Vector3) => {
+    const startPos = heldGroup.position.clone();
+    heldGroup.visible = false;
+
+    const speed = velocity.length();
+    if (speed < 1.6) {
+      if (instanceId >= 0 && instanceId < asteroidCount) {
+        beltRespawnTimer[instanceId] = 0.65;
+      }
+      return;
+    }
+
+    const slot =
+      projectiles.find((p) => !p.active) ?? projectiles[0];
+    if (slot.active && slot.sourceInstanceId !== null) {
+      beltRespawnTimer[slot.sourceInstanceId] = 0.8;
+    }
+
+    slot.active = true;
+    slot.age = 0;
+    slot.maxAge = 3.8;
+    slot.sourceInstanceId = instanceId;
+    slot.group.position.copy(startPos);
+    slot.group.visible = true;
+    slot.velocity.copy(velocity);
+    slot.spin.set(
+      (Math.random() - 0.5) * 9,
+      (Math.random() - 0.5) * 9,
+      (Math.random() - 0.5) * 9
+    );
+
+    slot.trailPositions[0] = startPos.x;
+    slot.trailPositions[1] = startPos.y;
+    slot.trailPositions[2] = startPos.z;
+    slot.trailPositions[3] = startPos.x;
+    slot.trailPositions[4] = startPos.y;
+    slot.trailPositions[5] = startPos.z;
+    slot.trailLine.geometry.attributes.position.needsUpdate = true;
+    slot.trailLine.visible = true;
+  };
+
+  const cancelHeldAsteroid = (instanceId: number) => {
+    heldGroup.visible = false;
+    if (instanceId >= 0 && instanceId < asteroidCount) {
+      beltRespawnTimer[instanceId] = 0.5;
+    }
+  };
+
+  const triggerDirectImpact = (
+    instanceId: number | null,
+    collider: CelestialCollider,
+    impactPos: THREE.Vector3,
+    impactVelocity: THREE.Vector3,
+    onImpact?: ImpactCallback
+  ) => {
+    heldGroup.visible = false;
+    if (instanceId !== null && instanceId >= 0 && instanceId < asteroidCount) {
+      beltRespawnTimer[instanceId] = 1.9;
+    }
+    spawnImpactEffect(impactPos, collider.pos, collider.color, collider.isStar);
+    onImpact?.(collider.id, impactPos, impactVelocity);
+  };
+
+  const update = (
+    delta: number,
+    elapsed: number,
+    motionFactor: number,
+    colliders?: CelestialCollider[],
+    onImpact?: ImpactCallback
+  ) => {
     const dt = delta * motionFactor;
 
     // Rotate asteroid belt & nebula gently
@@ -320,8 +863,30 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
     solarEmbers.rotation.y -= dt * 0.22;
     solarEmbers.rotation.z = Math.sin(elapsed * 0.35) * 0.12;
 
-    // Asteroid belt hover disturbance + damped spring return
-    if (beltCursorActive || beltNeedsSync) {
+    if (heldGroup.visible) {
+      heldRockMesh.rotation.y += delta * 2.8;
+      heldRockMesh.rotation.x += delta * 1.9;
+    }
+
+    // Check if any captured asteroid is respawning
+    let anyRespawning = false;
+    for (let i = 0; i < asteroidCount; i++) {
+      if (beltCaptured[i] && beltRespawnTimer[i] > 0) {
+        beltRespawnTimer[i] -= delta;
+        if (beltRespawnTimer[i] <= 0) {
+          beltCaptured[i] = 0;
+          beltRespawnTimer[i] = 0;
+          beltScaleFactor[i] = 0.05;
+        }
+      }
+      if (!beltCaptured[i] && beltScaleFactor[i] < 1) {
+        beltScaleFactor[i] = Math.min(1, beltScaleFactor[i] + delta * 1.8);
+        anyRespawning = true;
+      }
+    }
+
+    // Asteroid belt hover disturbance + damped spring return + respawn scaling
+    if (beltCursorActive || beltNeedsSync || anyRespawning) {
       if (beltCursorActive) {
         asteroidBelt.updateMatrixWorld();
         _invBeltMatrix.copy(asteroidBelt.matrixWorld).invert();
@@ -331,7 +896,7 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
       const influenceRadiusSq = 3.2 * 3.2;
       const stiffness = 24;
       const damping = 5.6;
-      let anyActive = false;
+      let anyActive = anyRespawning;
 
       for (let i = 0; i < asteroidCount; i++) {
         const idx = i * 3;
@@ -347,8 +912,7 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
         let vy = velOffset[idx + 1];
         let vz = velOffset[idx + 2];
 
-        // Repel gently away from hovered pointer
-        if (beltCursorActive) {
+        if (beltCursorActive && !beltCaptured[i]) {
           const rx = bx + dx - _localCursor.x;
           const ry = by + dy - _localCursor.y;
           const rz = bz + dz - _localCursor.z;
@@ -363,7 +927,6 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
           }
         }
 
-        // Spring back to original orbital position (dx=0, dy=0, dz=0)
         const ax = -stiffness * dx - damping * vx;
         const ay = -stiffness * dy - damping * vy;
         const az = -stiffness * dz - damping * vz;
@@ -376,7 +939,6 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
         dy += vy * delta;
         dz += vz * delta;
 
-        // Snap cleanly to rest once settled
         const motionMag =
           Math.abs(dx) +
           Math.abs(dy) +
@@ -402,23 +964,118 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
         velOffset[idx + 1] = vy;
         velOffset[idx + 2] = vz;
 
-        _dummy.position.set(bx + dx, by + dy, bz + dz);
-        _dummy.rotation.set(
-          baseRot[idx] + dx * 0.9,
-          baseRot[idx + 1] + dz * 0.9,
-          baseRot[idx + 2] + dy * 0.9
-        );
-        _dummy.scale.set(
-          baseScale[idx],
-          baseScale[idx + 1],
-          baseScale[idx + 2]
-        );
-        _dummy.updateMatrix();
-        asteroidBelt.setMatrixAt(i, _dummy.matrix);
+        syncSingleInstance(i);
       }
 
       asteroidBelt.instanceMatrix.needsUpdate = true;
-      beltNeedsSync = anyActive || beltCursorActive;
+      beltNeedsSync = anyActive || beltCursorActive || hoveredInstanceId !== null;
+    }
+
+    // Update Thrown Asteroid Projectiles & Planet Collisions
+    for (let i = 0; i < projectiles.length; i++) {
+      const p = projectiles[i];
+      if (!p.active) continue;
+
+      p.age += delta;
+      // Subtle gravitational curve toward the central star
+      const distSqToSun = p.group.position.lengthSq();
+      if (distSqToSun > 1.5) {
+        _tmpToTarget.copy(p.group.position).normalize();
+        const grav = Math.min(18, 42 / distSqToSun);
+        p.velocity.addScaledVector(_tmpToTarget, -grav * delta);
+      }
+
+      p.group.position.addScaledVector(p.velocity, delta);
+      p.group.rotation.x += p.spin.x * delta;
+      p.group.rotation.y += p.spin.y * delta;
+      p.group.rotation.z += p.spin.z * delta;
+
+      // Trailing glowing tail behind thrown rock
+      p.trailPositions[0] = p.group.position.x;
+      p.trailPositions[1] = p.group.position.y;
+      p.trailPositions[2] = p.group.position.z;
+      p.trailPositions[3] = p.group.position.x - p.velocity.x * 0.14;
+      p.trailPositions[4] = p.group.position.y - p.velocity.y * 0.14;
+      p.trailPositions[5] = p.group.position.z - p.velocity.z * 0.14;
+      p.trailLine.geometry.attributes.position.needsUpdate = true;
+
+      let collided = false;
+      if (colliders) {
+        for (let c = 0; c < colliders.length; c++) {
+          const col = colliders[c];
+          const hitDist = col.radius + 0.42;
+          if (p.group.position.distanceToSquared(col.pos) <= hitDist * hitDist) {
+            collided = true;
+            _tmpNormal.subVectors(p.group.position, col.pos);
+            if (_tmpNormal.lengthSq() > 0.0001) {
+              _tmpNormal.normalize();
+            } else {
+              _tmpNormal.set(0, 1, 0);
+            }
+            _tmpWorld.copy(col.pos).addScaledVector(_tmpNormal, col.radius);
+            spawnImpactEffect(_tmpWorld, col.pos, col.color, col.isStar);
+            onImpact?.(col.id, _tmpWorld, p.velocity);
+            break;
+          }
+        }
+      }
+
+      if (
+        collided ||
+        p.age >= p.maxAge ||
+        p.group.position.lengthSq() > 46 * 46
+      ) {
+        p.active = false;
+        p.group.visible = false;
+        p.trailLine.visible = false;
+        if (p.sourceInstanceId !== null && p.sourceInstanceId >= 0) {
+          beltRespawnTimer[p.sourceInstanceId] = collided ? 1.8 : 0.7;
+          p.sourceInstanceId = null;
+        }
+      }
+    }
+
+    // Update Impact Shockwaves & Debris Bursts
+    for (let i = 0; i < impactBursts.length; i++) {
+      const b = impactBursts[i];
+      if (!b.active) continue;
+
+      b.age += delta;
+      const t = Math.min(1, b.age / b.duration);
+      const easeOut = 1 - Math.pow(1 - t, 3);
+
+      const maxScale = b.isStar ? 6.2 : 4.2;
+      b.ringMesh.scale.setScalar(0.35 + easeOut * maxScale);
+      b.ringMat.opacity = Math.max(0, (1 - t) * 0.92);
+
+      b.outerRingMesh.scale.setScalar(0.45 + easeOut * (maxScale * 0.85));
+      b.outerRingMat.opacity = Math.max(0, (1 - t) * 0.78);
+
+      const flashFade = Math.max(0, 1 - t * 2.4);
+      b.flashMat.opacity = flashFade;
+      b.flashLight.intensity = (b.isStar ? 48 : 34) * flashFade * flashFade;
+
+      for (let d = 0; d < debrisCount; d++) {
+        const di = d * 3;
+        b.debrisPositions[di] += b.debrisVelocities[di] * delta;
+        b.debrisPositions[di + 1] += b.debrisVelocities[di + 1] * delta;
+        b.debrisPositions[di + 2] += b.debrisVelocities[di + 2] * delta;
+
+        b.debrisVelocities[di] *= 0.96;
+        b.debrisVelocities[di + 1] *= 0.96;
+        b.debrisVelocities[di + 2] *= 0.96;
+      }
+      b.debrisPoints.geometry.attributes.position.needsUpdate = true;
+      b.debrisMat.opacity = Math.max(0, (1 - t) * 0.95);
+
+      if (t >= 1) {
+        b.active = false;
+        b.ringMesh.visible = false;
+        b.outerRingMesh.visible = false;
+        b.flashSprite.visible = false;
+        b.flashLight.intensity = 0;
+        b.debrisPoints.visible = false;
+      }
     }
 
     // Elliptical Comet orbit
@@ -480,5 +1137,17 @@ export function buildCosmicEffects(): CosmicEffectsSystem {
     }
   };
 
-  return { group, setBeltDisturbance, update, disposables };
+  return {
+    group,
+    setBeltDisturbance,
+    setHoveredAsteroid,
+    findAsteroidNearRay,
+    catchAsteroid,
+    updateHeldAsteroid,
+    launchHeldAsteroid,
+    cancelHeldAsteroid,
+    triggerDirectImpact,
+    update,
+    disposables,
+  };
 }
